@@ -1,32 +1,31 @@
 using UnityEngine;
-using UnityEngine.UI;   // Eğer UI text ile mermi gösterecekseniz
+using UnityEngine.UI;
 
 public class Weapon : MonoBehaviour
 {
     [Header("Atış Ayarları")]
-    [SerializeField] private float damage = 25f;
+    [SerializeField] public float damage = 25f;
     [SerializeField] private float range = 100f;
-    [SerializeField] private float fireRate = 10f;      // Atış hızı (atış/saniye)
-    [SerializeField] private int magazineSize = 30;
+    [SerializeField] public float fireRate = 10f;
+    [SerializeField] public int magazineSize = 30;
     [SerializeField] private int currentAmmo;
     [SerializeField] private float reloadTime = 2f;
-    [SerializeField] private float recoilForce = 2f;    // Kameraya geri tepme
+    [SerializeField] private float recoilForce = 2f;
 
     [Header("Efektler")]
     [SerializeField] private ParticleSystem muzzleFlash;
-    [SerializeField] private GameObject hitEffectPrefab; // Vuruş efekti (opsiyonel)
+    [SerializeField] private GameObject hitEffectPrefab;
     [SerializeField] private AudioSource shotSound;
     [SerializeField] private AudioSource reloadSound;
-    [SerializeField] private AudioSource dryFireSound;    // Boş atış sesi
+    [SerializeField] private AudioSource dryFireSound;
 
     [Header("UI (Opsiyonel)")]
     [SerializeField] private Text ammoText;
 
-    // Gizli değişkenler
     private float nextTimeToFire = 0f;
     private bool isReloading = false;
     private Camera playerCamera;
-    private RB_FPSController playerController; // FPS controller referansı (opsiyonel recoil için)
+    private RB_FPSController playerController;
     private float originalCameraY;
     private float recoilTimer = 0f;
 
@@ -46,11 +45,9 @@ public class Weapon : MonoBehaviour
     {
         if (isReloading) return;
 
-        // Mermi kontrolü (UI)
         if (ammoText != null)
             ammoText.text = $"{currentAmmo} / {magazineSize}";
 
-        // Ateş etme (sola tık)
         if (Input.GetButton("Fire1") && Time.time >= nextTimeToFire)
         {
             if (currentAmmo > 0)
@@ -59,13 +56,11 @@ public class Weapon : MonoBehaviour
                 DryFire();
         }
 
-        // Reload (R tuşu)
         if (Input.GetKeyDown(KeyCode.R) && currentAmmo < magazineSize && !isReloading)
         {
             StartCoroutine(Reload());
         }
 
-        // Geri tepme efekti (kamerayı yavaşça eski haline döndür)
         if (recoilTimer > 0)
         {
             recoilTimer -= Time.deltaTime;
@@ -83,25 +78,25 @@ public class Weapon : MonoBehaviour
         nextTimeToFire = Time.time + 1f / fireRate;
         currentAmmo--;
 
-        // Efektler
         if (muzzleFlash != null)
             muzzleFlash.Play();
         if (shotSound != null)
             shotSound.Play();
 
-        // Kamera geri tepmesi
         recoilTimer = 0.2f;
-        // Ayrıca mouse look'un Y eksenine küçük bir sapma ekleyebilirsiniz (custom recoil) – opsiyonel.
 
-        // Raycast ile hedefe vuruş
         RaycastHit hit;
         if (Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward, out hit, range))
         {
-            // Hedefe hasar verme (eğer hedefte IDamageable varsa)
             IDamageable damageable = hit.collider.GetComponent<IDamageable>();
             if (damageable != null)
             {
                 damageable.TakeDamage(damage);
+                Debug.Log("Hasar verildi: " + damage);
+            }
+            else
+            {
+                Debug.Log("IDamageable bulunamadı! Obje: " + hit.collider.name);
             }
 
             // Vuruş efekti (opsiyonel)
@@ -110,14 +105,22 @@ public class Weapon : MonoBehaviour
                 GameObject effect = Instantiate(hitEffectPrefab, hit.point, Quaternion.LookRotation(hit.normal));
                 Destroy(effect, 1f);
             }
+            else
+            {
+                Debug.Log("Hiçbir şey vurulmadı!");
+            }
         }
 
-        // Hasar alma arayüzü (isteğe bağlı)
     }
 
     void DryFire()
     {
-        if (dryFireSound != null)
+        if (!isReloading && dryFireSound != null)
+        {
+            dryFireSound.Play();
+            StartCoroutine(Reload());
+        }
+        else if (dryFireSound != null)
             dryFireSound.Play();
     }
 
@@ -134,7 +137,6 @@ public class Weapon : MonoBehaviour
     }
 }
 
-// Hasar alabilen nesneler için interface (düşmanlara ekleyin)
 public interface IDamageable
 {
     void TakeDamage(float damage);
